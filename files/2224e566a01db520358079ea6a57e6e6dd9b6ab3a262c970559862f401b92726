@@ -1,0 +1,131 @@
+param([string]$GamesFile)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+$out = New-Object System.IO.StreamWriter([Console]::OpenStandardOutput(), $utf8)
+$out.AutoFlush = $true
+$in = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), $utf8)
+function Say($o) { $out.WriteLine((ConvertTo-Json $o -Compress -Depth 4)) }
+$games = @(Get-Content -LiteralPath $GamesFile | ForEach-Object { $_.Trim() } |
+  Where-Object { $_ -and -not $_.StartsWith('#') } | ForEach-Object { $_ -replace '\.exe$', '' })
+function Find-Game {
+  if ($games.Count -eq 0) { return $null }
+  $p = @(Get-Process -Name $games -ErrorAction SilentlyContinue)
+  if ($p.Count) { return $p[0].ProcessName }
+  return $null
+}
+$g = Find-Game
+if ($g) { Say @{ type = 'game'; name = $g }; exit }
+Say @{ type = 'ready' }
+$ok = $false
+try {
+  Add-Type -AssemblyName System.Runtime.WindowsRuntime
+  $asTask = @([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+    $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and
+    $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+  $asStream = @([System.IO.WindowsRuntimeStreamExtensions].GetMethods() | Where-Object {
+    $_.Name -eq 'AsStreamForRead' -and $_.GetParameters().Count -eq 1 })[0]
+  $tMgr = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
+  $tProps = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime]
+  $tRef = [Windows.Storage.Streams.IRandomAccessStreamReference, Windows.Storage.Streams, ContentType = WindowsRuntime]
+  $tStream = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
+  function Await($op, $type) {
+    $t = $asTask.MakeGenericMethod($type).Invoke($null, @($op))
+    if (-not $t.Wait(4000)) { throw 'Windows took too long to answer' }
+    return $t.Result
+  }
+  $mgr = Await ($tMgr::RequestAsync()) $tMgr
+  $ok = $true
+} catch { Say @{ type = 'error'; text = "media controls: $($_.Exception.Message)" } }
+function Read-Cover($props) {
+  try {
+    if (-not $props.Thumbnail) { return $null }
+    $op = $tRef.GetMethod('OpenReadAsync').Invoke($props.Thumbnail, @())
+    $s = Await $op $tStream
+    $net = $asStream.Invoke($null, @($s))
+    $ms = New-Object System.IO.MemoryStream
+    $net.CopyTo($ms); $net.Dispose()
+    if ($ms.Length -lt 100) { return $null }
+    return [Convert]::ToBase64String($ms.ToArray())
+  } catch { Say @{ type = 'note'; text = "cover: $($_.Exception.Message)" }; return $null }
+}
+function Test-Playing($s) {
+  try { return "$($s.GetPlaybackInfo().PlaybackStatus)" -eq 'Playing' } catch { return $false }
+}
+function Pick-Session {
+  $all = @()
+  try { foreach ($s in $mgr.GetSessions()) { $all += $s } } catch { }
+  $spot = @($all | Where-Object { $_.SourceAppUserModelId -match 'spotify' })
+  foreach ($s in $spot) { if (Test-Playing $s) { return $s } }
+  $cur = $mgr.GetCurrentSession()
+  if ($cur -and (Test-Playing $cur)) { return $cur }
+  foreach ($s in $all) { if (Test-Playing $s) { return $s } }
+  if ($spot.Count) { return $spot[0] }
+  return $cur
+}
+$read = $in.ReadLineAsync()
+$lastKey = ''; $coverTries = 0; $lastCover = ''; $lastAlbum = ''; $sameAlbum = $false; $lastErr = ''; $tick = 0
+while ($true) {
+  if (($tick % 2) -eq 0) {
+    $g = Find-Game
+    if ($g) { Say @{ type = 'game'; name = $g }; exit }
+  }
+  $tick++
+  $session = $null
+  if ($ok) {
+    try {
+      $session = Pick-Session
+      if ($session) {
+        $props = Await ($session.TryGetMediaPropertiesAsync()) $tProps
+        $tl = $session.GetTimelineProperties()
+        $playing = Test-Playing $session
+        $pos = $tl.Position.TotalSeconds
+        $nowAt = [DateTimeOffset]::UtcNow
+        if ($playing -and $tl.LastUpdatedTime.Year -gt 2000) {
+          $pos += ($nowAt - $tl.LastUpdatedTime).TotalSeconds
+        }
+        $dur = ($tl.EndTime - $tl.StartTime).TotalSeconds
+        if ($dur -gt 0 -and $pos -gt $dur) { $pos = $dur }
+        $m = @{ type = 'now'; title = "$($props.Title)"; artist = "$($props.Artist)"; album = "$($props.AlbumTitle)"
+          app = "$($session.SourceAppUserModelId)"; playing = $playing; pos = $pos; dur = $dur; at = $nowAt.ToUnixTimeMilliseconds() }
+        $key = "$($m.title)|$($m.artist)"
+        if ($key -ne $lastKey) { $lastKey = $key; $coverTries = 9; $sameAlbum = ($m.album -and $m.album -eq $lastAlbum); $lastAlbum = $m.album }
+        Say $m
+        if ($coverTries -gt 0) {
+          $coverTries--
+          if ($coverTries -lt 8) {
+            $c = Read-Cover $props
+            if ($c -and ($c -ne $lastCover -or $sameAlbum -or $coverTries -eq 0)) {
+              Say @{ type = 'cover'; key = $key; data = $c }
+              $lastCover = $c; $sameAlbum = $false
+              if ($coverTries -gt 4) { $coverTries = 4 }
+              $sent = $key
+            } elseif ($sent -eq $key -and $coverTries -eq 1) { $coverTries = 0 }
+          }
+        }
+      } else { $lastKey = ''; Say @{ type = 'none' } }
+      $lastErr = ''
+    } catch {
+      $e = "$($_.Exception.Message)"
+      if ($e -ne $lastErr) { $lastErr = $e; Say @{ type = 'note'; text = $e } }
+    }
+  }
+  $until = [DateTime]::UtcNow.AddMilliseconds(500)
+  while ([DateTime]::UtcNow -lt $until) {
+    if ($read.IsCompleted) {
+      $cmd = $read.Result
+      if ($null -eq $cmd) { exit }
+      try {
+        if ($session) {
+          switch ($cmd) {
+            'toggle' { [void]$session.TryTogglePlayPauseAsync() }
+            'next' { [void]$session.TrySkipNextAsync() }
+            'prev' { [void]$session.TrySkipPreviousAsync() }
+          }
+        }
+      } catch { Say @{ type = 'note'; text = "button: $($_.Exception.Message)" } }
+      $read = $in.ReadLineAsync()
+    }
+    Start-Sleep -Milliseconds 40
+  }
+}
