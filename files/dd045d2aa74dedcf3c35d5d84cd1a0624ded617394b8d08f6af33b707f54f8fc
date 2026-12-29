@@ -1,0 +1,2 @@
+/* (c) 2026 Jaiden JP. All rights reserved. */
+(function(){const{contextBridge:o,ipcRenderer:n}=require("electron");o.exposeInMainWorld("ng",{on:e=>n.on("m",(c,r)=>e(r)),send:e=>n.send("m",e)})})();
