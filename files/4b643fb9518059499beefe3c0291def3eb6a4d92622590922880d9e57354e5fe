@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Nightglow</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data:; style-src 'self' file: 'unsafe-inline'; script-src 'self' file:; frame-src 'self' file:">
+<link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="panel.css"></head><body>
+<main>
+  <div class="screen"><p id="away" hidden>Showing on your screen</p><iframe id="pv" src="overlay.html#preview" tabindex="-1" title="Preview"></iframe></div>
+  <div class="now">
+    <div class="art" id="art"></div>
+    <div class="meta"><b id="title">Nothing playing</b><span id="artist">Play a song in Spotify to start</span></div>
+    <button class="ic" data-c="prev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5h2.4v14H6zM19 5v14L9 12z"/></svg></button>
+    <button class="ic big" data-c="toggle" aria-label="Play or pause"><svg viewBox="0 0 24 24"><path id="pp" d="M8 5v14l11-7z"/></svg></button>
+    <button class="ic" data-c="next" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M15.6 5H18v14h-2.4zM5 5l10 7-10 7z"/></svg></button>
+    <button id="fs">Full screen</button>
+  </div>
+  <div class="styles" id="styles" role="radiogroup" aria-label="Lyric style"></div>
+  <p class="status" id="status"></p>
+</main>
+<aside>
+  <section><h2>Lyrics <label class="sw"><input type="checkbox" data-s="lyrics" aria-label="Show lyrics"><i></i></label></h2>
+    <div class="fonts" id="fonts" role="radiogroup" aria-label="Font"></div>
+    <div class="cols"><div class="seg" data-seg="ink"><button data-v="white">White</button><button data-v="album">Album</button><button data-v="own">My own</button></div>
+      <span id="ownInk"><input type="color" data-s="ic" aria-label="Lyric colour"></span></div>
+    <div class="line"><span>Letters</span><div class="seg" data-seg="caps"><button data-v="asis">As is</button><button data-v="low">lower</button><button data-v="caps">CAPS</button></div></div>
+    <div class="line sp"><span>Emojis next to words</span><label class="sw"><input type="checkbox" data-s="emoji" aria-label="Show emojis next to words"><i></i></label></div>
+    <label class="r"><span>Flow</span><input type="range" min="0" max="100" data-s="flow"></label>
+    <label class="r"><span>Flow speed</span><input type="range" min="0" max="100" data-s="pace"></label>
+    <label class="r"><span>Size</span><input type="range" min="40" max="140" data-s="size"></label>
+    <label class="r"><span>Up / down</span><input type="range" min="2" max="98" data-s="place"></label>
+    <label class="r"><span>Left / right</span><input type="range" min="2" max="98" data-s="across"></label>
+    <label class="r"><span>Timing</span><input type="range" min="-3" max="3" step="0.05" data-s="offset"><em id="off"></em></label>
+    <div class="line sp"><span>Write missing lyrics by ear</span><label class="sw"><input type="checkbox" data-s="write" aria-label="Write missing lyrics by ear"><i></i></label></div>
+    <div class="line"><span>This song</span><div class="nud"><button data-n="-0.05">Later</button><button data-n="0" id="nv" title="Back to 0">0.00s</button><button data-n="0.05">Earlier</button></div></div>
+    <div class="two"><button id="tune">Tap in time</button><button id="words">Change a wrong word</button></div>
+    <button id="beat" hidden><small id="ask"></small><b id="target"></b></button>
+  </section>
+  <section><h2>Screen glow <label class="sw"><input type="checkbox" data-s="glow" aria-label="Show screen glow"><i></i></label></h2>
+    <div class="seg" data-seg="mode"><button data-v="orbit">Travel</button><button data-v="lyrics">Lyrics</button><button data-v="beat">Beat</button><button data-v="wave">Wave</button><button data-v="flow">Calm</button></div>
+    <label class="r"><span>Brightness</span><input type="range" min="15" max="100" data-s="strength"></label>
+    <label class="r"><span>Thickness</span><input type="range" min="0" max="100" data-s="width"></label>
+    <label class="r" id="beatRow"><span>Beat</span><input type="range" min="0" max="100" data-s="beat"></label>
+    <div class="cols"><div class="seg" data-seg="colour"><button data-v="album">Album colours</button><button data-v="own">My own</button></div>
+      <span id="own"><input type="color" data-s="c1" aria-label="First colour"><input type="color" data-s="c2" aria-label="Second colour"></span></div>
+  </section>
+  <section><h2>Full screen</h2>
+    <div class="line"><span>Open on</span><div class="seg" data-seg="screens"><button data-v="main">Main screen</button><button data-v="second" id="second">Second screen</button></div></div>
+    <div class="line"><span>Background</span><div class="seg" data-seg="back"><button data-v="cover">Album cover</button><button data-v="video">Music video</button></div></div>
+    <p class="keys" id="noSecond" hidden>Plug in a second screen to use that option.</p>
+    <label class="r"><span>Blur</span><input type="range" min="0" max="100" data-s="blur"></label>
+    <label class="r"><span>Darkness</span><input type="range" min="0" max="90" data-s="shade"></label>
+  </section>
+  
+  <section><h2>Music</h2>
+    <div class="line"><span>Follow</span><div class="seg" data-seg="source"><button data-v="any">Any music</button><button data-v="spotify">Only Spotify</button></div></div>
+  </section>
+  <footer><button id="demo" class="main">Play the demo</button><button id="reset">Reset</button><button id="quit">Quit</button></footer>
+  <p class="keys">Ctrl+Alt+L lyrics on or off. Ctrl+Alt+G glow on or off. Ctrl+Alt+F full screen. The glow and lyrics fill your screen only in full screen.</p>
+  <p class="keys" id="version"></p>
+</aside>
+<dialog id="edit"><header><b>Click a line to change it</b><button id="edited">Done</button></header><div id="rows"></div></dialog>
+<script src="shared.js"></script><script src="panel.js"></script></body></html>
