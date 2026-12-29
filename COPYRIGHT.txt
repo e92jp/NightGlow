@@ -1,0 +1,20 @@
+Nightglow
+Copyright (c) 2026 Jaiden JP. All rights reserved.
+
+You may download Nightglow from its official page and use it for yourself, free of charge.
+You may not copy, change, sell or re-upload it, or use its code in another app, without written
+permission from Jaiden JP. This does not limit any rights the law gives you.
+
+Nightglow comes as it is, without any guarantee.
+
+Some parts were made by others and stay under their own terms:
+- Electron, MIT licence, copyright the Electron contributors. https://www.electronjs.org
+- ONNX Runtime Web, MIT licence, copyright Microsoft. https://onnxruntime.ai
+- Speech models by NVIDIA (NeMo), CC BY 4.0, converted to a smaller format.
+  https://creativecommons.org/licenses/by/4.0/
+- Flags from Twemoji, copyright Twitter, Inc and other contributors, CC BY 4.0
+- 3D emojis: Fluent Emoji, MIT licence, copyright Microsoft. https://github.com/microsoft/fluentui-emoji
+- The fonts have their own licences in the fonts folder
+
+Lyrics come from LRCLIB and belong to their owners. Nightglow is not made or approved by Spotify,
+Apple, YouTube or any artist.
