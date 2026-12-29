@@ -1,0 +1,9 @@
+# Nightglow closes itself completely when any of these start, and won't open while they're running.
+# To add a game: open Task Manager > Details while it runs, and put its name here without .exe
+VALORANT
+VALORANT-Win64-Shipping
+FortniteLauncher
+FortniteClient-Win64-Shipping
+FortniteClient-Win64-Shipping_BE
+FortniteClient-Win64-Shipping_EAC
+FortniteClient-Win64-Shipping_EAC_EOS
